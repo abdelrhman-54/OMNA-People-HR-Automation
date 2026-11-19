@@ -1,0 +1,155 @@
+{
+  "name": "RAG+GPT",
+  "nodes": [
+    {
+      "parameters": {
+        "public": true,
+        "options": {
+          "allowedOrigins": "*",
+          "customCss": "\n:root {\n  /* ===== Dark Red Brand ===== */\n  --chat--color-primary: #991b1b;\n  --chat--color-primary-shade-50: #7f1d1d;\n  --chat--color-primary-shade-100: #641616;\n\n  --chat--color-secondary: #dc2626;\n  --chat--color-secondary-shade-50: #b91c1c;\n\n  --chat--color-white: #ffffff;\n  --chat--color-light: #fef2f2;\n  --chat--color-light-shade-50: #fee2e2;\n  --chat--color-light-shade-100: #fecaca;\n  --chat--color-medium: #a1a1aa;\n  --chat--color-dark: #1c090b;\n  --chat--color-disabled: #57525a;\n  --chat--color-typing: #f87171;\n\n  /* ===== General ===== */\n  --chat--spacing: 1rem;\n  --chat--border-radius: 16px;\n  --chat--transition-duration: 0.3s;\n  --chat--font-family: 'Inter', 'Segoe UI', sans-serif;\n\n  /* ===== Chat Window ===== */\n  --chat--window--width: 430px;\n  --chat--window--height: 650px;\n  --chat--window--border: 1px solid #581c22;\n  --chat--window--border-radius: 20px;\n  --chat--window--margin-bottom: 20px;\n\n  /* ===== Header ===== */\n  --chat--header-height: auto;\n  --chat--header--padding: 24px;\n  --chat--header--background: #290b10;\n  --chat--header--color: #ffffff;\n  --chat--header--border-bottom: 1px solid #581c22;\n\n  --chat--heading--font-size: 1.45rem;\n  --chat--subtitle--font-size: 0.85rem;\n  --chat--subtitle--line-height: 1.5;\n\n  /* ===== Messages ===== */\n  --chat--message--font-size: 0.95rem;\n  --chat--message--padding: 14px 17px;\n  --chat--message--border-radius: 15px;\n  --chat--message-line-height: 1.65;\n  --chat--message--margin-bottom: 14px;\n\n  /* AI Messages */\n  --chat--message--bot--background: #3b1119;\n  --chat--message--bot--color: #fff1f2;\n  --chat--message--bot--border: 1px solid #65202b;\n\n  /* User Messages */\n  --chat--message--user--background: #991b1b;\n  --chat--message--user--color: #ffffff;\n  --chat--message--user--border: none;\n\n  --chat--message--pre--background: #20090d;\n  --chat--messages-list--padding: 20px;\n\n  /* ===== Main Background ===== */\n  --chat--body--background: #19070a;\n\n  /* ===== Input ===== */\n  --chat--textarea--height: 52px;\n  --chat--textarea--max-height: 140px;\n\n  --chat--input--font-size: 0.95rem;\n  --chat--input--padding: 15px;\n  --chat--input--background: #351017;\n  --chat--input--text-color: #ffffff;\n  --chat--input--border: 1px solid #65202b;\n  --chat--input--border-active: 1px solid #dc2626;\n  --chat--input--border-radius: 14px;\n  --chat--input--line-height: 1.5;\n\n  /* ===== Send Button ===== */\n  --chat--input--send--button--background: #991b1b;\n  --chat--input--send--button--color: #ffffff;\n  --chat--input--send--button--background-hover: #b91c1c;\n  --chat--input--send--button--color-hover: #ffffff;\n\n  /* ===== File Button ===== */\n  --chat--input--file--button--background: #3b1119;\n  --chat--input--file--button--color: #fca5a5;\n\n  /* ===== Buttons ===== */\n  --chat--button--background: #991b1b;\n  --chat--button--color: #ffffff;\n  --chat--button--border-radius: 12px;\n  --chat--button--hover--background: #b91c1c;\n  --chat--button--hover--color: #ffffff;\n\n  /* ===== Floating Toggle ===== */\n  --chat--toggle--size: 64px;\n  --chat--toggle--background: #991b1b;\n  --chat--toggle--hover--background: #b91c1c;\n  --chat--toggle--active--background: #7f1d1d;\n  --chat--toggle--color: #ffffff;\n  --chat--toggle--border-radius: 50%;\n\n  /* ===== Footer ===== */\n  --chat--footer--background: #290b10;\n  --chat--footer--color: #fecaca;\n}\n\n/* Extra Styling */\n.chat-layout {\n  box-shadow: 0 15px 50px rgba(0, 0, 0, 0.45);\n}\n\n.chat-message {\n  max-width: 85%;\n}\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        0,
+        0
+      ],
+      "id": "404ae345-58da-4dda-8cfd-abe0f1163767",
+      "name": "When chat message received"
+    },
+    {
+      "parameters": {
+        "options": {
+          "systemMessage": "You are an HR assistant for the company. Always search the hr_policies tool before answering any question. Answer only from its results and mention the policy name. If nothing relevant is found, tell the user to contact HR. Reply in the same language as the user."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        224,
+        0
+      ],
+      "id": "1e9e9ea6-5e16-4c1d-af31-e7726225c7a7",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.1-flash-lite",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        96,
+        208
+      ],
+      "id": "652c59d9-4293-427e-a59a-d10c40a5ff92",
+      "name": "Google Gemini Chat Model"
+    },
+    {
+      "parameters": {},
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        240,
+        208
+      ],
+      "id": "3cc62804-e892-4fe4-86bf-18e05349e779",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolDescription": "Use this tool to look up company HR policies, such as leave, working hours, and benefits.",
+        "memoryKey": {
+          "__rl": true,
+          "mode": "id",
+          "value": "hr_policies"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreInMemory",
+      "typeVersion": 1.4,
+      "position": [
+        544,
+        160
+      ],
+      "id": "3a751113-6400-4766-b796-4819fd57c832",
+      "name": "Simple Vector Store"
+    },
+    {
+      "parameters": {},
+      "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        640,
+        368
+      ],
+      "id": "fa202e81-9030-48ce-98f2-6463417a7fc3",
+      "name": "Embeddings Google Gemini"
+    }
+  ],
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Vector Store": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings Google Gemini": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Simple Vector Store",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "nodeGroups": []
+}

@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Abdelrhman Automind Solutions</title>
+<style>
+:root{
+  --bg:#eef2f4; --surface:#ffffff; --ink:#10222b; --muted:#4d6470; --line:#cbd8de;
+  --accent:#0b6e6e; --accent-ink:#ffffff; --on:#d4f1e4; --on-ink:#0b4a31; --off:#fbe0d8; --off-ink:#7a2a14;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f1a20; --surface:#16252d; --ink:#e6eef1; --muted:#9fb3bc; --line:#2b4049;
+    --accent:#4fc3c3; --accent-ink:#06282a; --on:#14402f; --on-ink:#b9efd6; --off:#4a2418; --off-ink:#ffc9b8;
+    color-scheme: dark;
+  }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:880px;margin:0 auto;padding:40px 20px 64px}
+h1,h2{font-family:Georgia,"Times New Roman",serif;line-height:1.15;margin:0}
+h1{font-size:clamp(2.2rem,6vw,3.6rem);letter-spacing:-.02em}
+h2{font-size:1.7rem;margin-bottom:8px}
+p{margin:0 0 12px}
+.lead{font-size:1.15rem;color:var(--muted);max-width:60ch;margin:16px 0 20px}
+section{margin-top:56px}
+.badge{display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border-radius:999px;background:var(--line);color:var(--ink);font-size:.9rem}
+.badge::before{content:"";width:9px;height:9px;border-radius:50%;background:currentColor}
+.badge.on{background:var(--on);color:var(--on-ink)}
+.badge.off{background:var(--off);color:var(--off-ink)}
+.choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin-top:16px}
+.choice{display:block;text-decoration:none;color:inherit;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px}
+.choice:hover{border-color:var(--accent)}
+.choice strong{display:block;font-size:1.1rem;margin-bottom:4px}
+.choice span{color:var(--muted)}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px;margin-top:16px}
+#msgs{min-height:180px;max-height:380px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;margin-bottom:14px}
+.me,.bot{padding:10px 14px;border-radius:12px;max-width:85%;white-space:pre-wrap;overflow-wrap:anywhere}
+.me{align-self:flex-end;background:var(--accent);color:var(--accent-ink)}
+.bot{align-self:flex-start;background:var(--bg);border:1px solid var(--line)}
+.empty{color:var(--muted)}
+form{display:flex;gap:10px}
+input{flex:1;min-width:0;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit}
+button,.btn{padding:12px 20px;border:0;border-radius:10px;background:var(--accent);color:var(--accent-ink);font:inherit;font-weight:600;cursor:pointer;text-decoration:none;display:inline-block}
+button:disabled{opacity:.55;cursor:not-allowed}
+a.disabled{pointer-events:none;opacity:.5}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+ol.steps{list-style:none;padding:0;margin:16px 0 0;counter-reset:s}
+ol.steps li{counter-increment:s;position:relative;padding:0 0 22px 52px;border-left:2px solid var(--line);margin-left:16px}
+ol.steps li:last-child{border-left-color:transparent;padding-bottom:0}
+ol.steps li::before{content:counter(s);position:absolute;left:-17px;top:0;width:32px;height:32px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-weight:700}
+ol.steps b{display:block}
+ol.steps span{color:var(--muted)}
+ul.files{padding-left:20px}
+ul.files li{margin-bottom:6px}
+a{color:var(--accent)}
+footer{margin-top:56px;color:var(--muted);font-size:.9rem}
+@media (max-width:520px){form{flex-direction:column}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>Abdelrhman Automind Solutions</h1>
+  <p class="lead">An HR automation system built with n8n. Candidates apply with a PDF CV, an AI model screens each application, and employees get answers about company policy.</p>
+  <span class="badge" id="status" role="status">Checking…</span>
+</header>
+
+<section aria-labelledby="choose">
+  <h2 id="choose">What would you like to do?</h2>
+  <div class="choices">
+    <a class="choice" href="#ask"><strong>Ask HR</strong><span>Get an answer from the company policy handbook.</span></a>
+    <a class="choice" href="#apply"><strong>Apply for a job</strong><span>Send your details and a PDF CV.</span></a>
+  </div>
+</section>
+
+<section aria-labelledby="ask">
+  <h2 id="ask">Ask HR</h2>
+  <p>The assistant answers only from the company’s policy handbook. Try: “How many annual leave days do I get?”</p>
+  <div class="panel">
+    <div id="msgs" aria-live="polite"><div class="empty" id="empty">No questions yet. Type one below.</div></div>
+    <form id="ask-form">
+      <input id="q" placeholder="Ask about leave, hours or benefits" aria-label="Your question" required maxlength="500">
+      <button id="send" type="submit">Ask</button>
+    </form>
+  </div>
+</section>
+
+<section aria-labelledby="apply">
+  <h2 id="apply">Apply for a job</h2>
+  <p>The form checks your details, saves your CV and records your application. Each submission is a real run of the workflow.</p>
+  <p><a class="btn" id="applyLink" target="_blank" rel="noopener">Open the application form</a></p>
+  <p class="empty">The first time, ngrok may show a warning page. Choose “Visit Site” to continue.</p>
+</section>
+
+<section aria-labelledby="how">
+  <h2 id="how">How it works</h2>
+  <ol class="steps">
+    <li><b>Application form</b><span>Checks the name, email, position, motivation and that the CV is a PDF under 5 MB. Rejects duplicates, then saves the CV to Google Drive and logs the application in a Google Sheet.</span></li>
+    <li><b>AI screening</b><span>Reads new applications, scores each CV with a Gemini model, and emails the result.</span></li>
+    <li><b>Error handling</b><span>If any workflow fails, the failure is logged and an alert email is sent.</span></li>
+    <li><b>HR assistant</b><span>A chat agent searches the policy handbook and answers only from it. If nothing matches, it points you to HR.</span></li>
+    <li><b>Policy loader</b><span>Reloads the handbook into the assistant’s knowledge base when n8n starts and every morning at 7:00.</span></li>
+  </ol>
+</section>
+
+<section aria-labelledby="dl">
+  <h2 id="dl">Download the workflows</h2>
+  <p>Import these files into your own n8n, then connect your credentials and your own Google files.</p>
+  <ul class="files">
+    <li><a href="workflows/recruitment-1-intake.json" download>recruitment-1-intake.json</a></li>
+    <li><a href="workflows/recruitment-2-ai-screening.json" download>recruitment-2-ai-screening.json</a></li>
+    <li><a href="workflows/recruitment-3-error-handler.json" download>recruitment-3-error-handler.json</a></li>
+    <li><a href="workflows/rag-gpt.json" download>rag-gpt.json</a></li>
+    <li><a href="workflows/policy-loader.json" download>policy-loader.json</a></li>
+  </ul>
+</section>
+
+<footer>Built with n8n, Google Workspace and Gemini. The system runs on a personal computer, so it may be offline at times.</footer>
+</div>
+
+<script>
+const CONFIG = {
+  n8nBase: "https://unpiloted-stoppage-reunion.ngrok-free.dev",
+  chat: "/webhook/6e768e79-e39b-4faf-9395-98daf5876aba/chat",
+  applyForm: "/form/d53dc0a4-f25b-430d-be01-5dbaa4ec66ea"
+};
+
+const $ = s => document.querySelector(s);
+const sessionId = crypto.randomUUID();
+const HEADERS = { "Content-Type": "application/json", "ngrok-skip-browser-warning": "1" };
+
+$("#applyLink").href = CONFIG.n8nBase + CONFIG.applyForm;
+
+function setStatus(online) {
+  $("#status").textContent = online ? "Online" : "Offline, please try again later";
+  $("#status").className = "badge " + (online ? "on" : "off");
+  $("#applyLink").classList.toggle("disabled", !online);
+}
+
+// Any answer from the chat webhook means n8n and ngrok are both running.
+// When either is off, ngrok’s error page has no CORS headers, so fetch fails.
+async function checkStatus() {
+  try {
+    await fetch(CONFIG.n8nBase + CONFIG.chat, {
+      method: "POST", headers: HEADERS,
+      body: JSON.stringify({ action: "loadPreviousSession", sessionId })
+    });
+    setStatus(true);
+  } catch (err) { setStatus(false); }
+}
+checkStatus();
+
+function add(cls, text) {
+  const empty = $("#empty"); if (empty) empty.remove();
+  const d = document.createElement("div");
+  d.className = cls; d.textContent = text;
+  $("#msgs").append(d); d.scrollIntoView({ block: "nearest" });
+  return d;
+}
+
+$("#ask-form").onsubmit = async e => {
+  e.preventDefault();
+  const q = $("#q").value.trim();
+  if (!q) return;
+  $("#q").value = ""; $("#send").disabled = true;
+  add("me", q);
+  const bot = add("bot", "…");
+  try {
+    const r = await fetch(CONFIG.n8nBase + CONFIG.chat, {
+      method: "POST", headers: HEADERS,
+      body: JSON.stringify({ action: "sendMessage", sessionId, chatInput: q })
+    });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const data = await r.json();
+    bot.textContent = data.output || "The assistant returned no answer. Please try again.";
+    setStatus(true);
+  } catch (err) {
+    bot.textContent = "The HR assistant is offline right now. Please try again later.";
+    setStatus(false);
+  } finally {
+    $("#send").disabled = false; $("#q").focus();
+  }
+};
+</script>
+</body>
+</html>

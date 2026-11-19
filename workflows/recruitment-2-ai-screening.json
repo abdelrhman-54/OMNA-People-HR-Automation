@@ -1,0 +1,1565 @@
+{
+  "name": "Ai screening",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -48
+      ],
+      "id": "5114fe04-0983-4794-9498-5ca3aa3780e0",
+      "name": "Run Batch Now"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {}
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        208
+      ],
+      "id": "abf4b227-e0a8-4fe5-b85c-cad8cd56aeb3",
+      "name": "Every Hour"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_ID",
+          "mode": "list"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "Status",
+              "lookupValue": "new"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        256,
+        64
+      ],
+      "id": "54535dd0-065e-4c64-81bd-3d747b4d5574",
+      "name": "Get New Applications"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        480,
+        64
+      ],
+      "id": "ad4bfa0b-68c2-431c-829d-d66b96cbcf2b",
+      "name": "Loop Over Applications"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c06732a7-f2b0-4ccc-8dd5-6dc3c52136ee",
+              "name": "Applied At",
+              "value": "={{ $json['Applied At'] }}",
+              "type": "string"
+            },
+            {
+              "id": "a510d7f4-21ca-4052-8d52-7c6d5d86fac5",
+              "name": "Name",
+              "value": "={{ $json.Name }}",
+              "type": "string"
+            },
+            {
+              "id": "90e8ab5f-4f83-4047-a00e-ad0108de317c",
+              "name": "Email",
+              "value": "={{ $json.Email }}",
+              "type": "string"
+            },
+            {
+              "id": "671027e8-cfe8-4b2a-8a00-9f10e705ce4a",
+              "name": "Position",
+              "value": "={{ $json.Position }}",
+              "type": "string"
+            },
+            {
+              "id": "823eacd9-cefc-4c23-8727-bebab248a019",
+              "name": "Motivation",
+              "value": "={{ $json.Motivation }}",
+              "type": "string"
+            },
+            {
+              "id": "46573c76-2973-42f9-bbf2-f36d71b10617",
+              "name": "CV File ID",
+              "value": "={{ $json['CV File ID'] }}",
+              "type": "string"
+            },
+            {
+              "id": "d48a6231-41a0-463e-80ea-1b7e0fdd7315",
+              "name": "CV_link",
+              "value": "={{ $json['CV Link'] }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        768,
+        80
+      ],
+      "id": "4d64c684-6d5c-496a-9ea2-8a5fe6b25c6b",
+      "name": "Current Application"
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "={{ $json['CV File ID'] }}",
+          "mode": "id"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1040,
+        80
+      ],
+      "id": "ea86665f-fdd2-45a9-838a-c2b38d46ca89",
+      "name": "Download CV",
+      "retryOnFail": true,
+      "waitBetweenTries": 2000,
+      "maxTries": 3,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        1312,
+        64
+      ],
+      "id": "6bc3c969-f1c8-4e9b-8081-b2ae9736c01e",
+      "name": "Extract CV Text"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "7d626b62-81bc-4638-9bbc-7d54266077d6",
+              "rightValue": 200,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              },
+              "leftValue": "={{ $json.text.length }}"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1536,
+        64
+      ],
+      "id": "318c68ba-f076-49f4-b672-f5850345eaac",
+      "name": "If Readable PDF"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "3e90f1af-ba74-4df1-b6aa-08173325b9d0",
+              "name": "cvText",
+              "value": "={{ $json.text }}",
+              "type": "string"
+            },
+            {
+              "id": "2879288d-7ec9-4998-b94c-83127183a776",
+              "name": "readMethod",
+              "value": "PDF text",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1888,
+        -112
+      ],
+      "id": "e1b49e1c-909d-4b65-a2cf-4b5fe207ebb1",
+      "name": "CV Text(PDF)"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "21b21ac1-5805-43e8-9fc9-95be7f3efb1e",
+              "name": "cvText",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "f8bba615-f960-4d21-90c3-285338de28c1",
+              "name": "readMethod",
+              "value": "OCR",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        2032,
+        64
+      ],
+      "id": "025a9717-3b39-415f-aacb-2100ad2dc4f1",
+      "name": "CV Text(OCR)"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "caffb107-a1dc-407a-bb30-e05a1515b7b5",
+              "name": "applied at",
+              "value": "={{ $('Current Application').item.json['Applied At'] }}",
+              "type": "string"
+            },
+            {
+              "id": "52f6ae9c-db96-48e6-92ee-79a1fae6a611",
+              "name": "Name",
+              "value": "={{ $('Current Application').item.json.Name }}",
+              "type": "string"
+            },
+            {
+              "id": "b920b7d9-abc3-4e96-b12e-99fc775a2f50",
+              "name": "Email",
+              "value": "={{ $('Current Application').item.json.Email }}",
+              "type": "string"
+            },
+            {
+              "id": "ecc282b2-e820-4302-8108-c8d10b24b423",
+              "name": "Position",
+              "value": "={{ $('Current Application').item.json.Position }}",
+              "type": "string"
+            },
+            {
+              "id": "715f2e8c-4a23-41bd-b146-93557c873c43",
+              "name": "Motivation",
+              "value": "={{ $('Current Application').item.json.Motivation }}",
+              "type": "string"
+            },
+            {
+              "id": "01511b29-47d7-4e7f-aa00-67d054c050da",
+              "name": "jobRequirements",
+              "value": "={{ ({\n  \"AI Automation Engineer (Junior)\": \"Build n8n automation workflows; integrate LLM APIs (OpenAI, Gemini, Groq); build RAG chatbots; Python or JavaScript; REST APIs, JSON and webhooks; prompt engineering; Bachelor's in CS/AI or related; Arabic and English. Nice to have: vector databases, Docker, SQL.\",\n  \"Data Analyst\": \"2+ years of data analysis; advanced SQL; Excel (pivot tables, lookups); Power BI or Tableau dashboards; Python with pandas; basic statistics; presenting insights to managers; Bachelor's in a quantitative field. Nice to have: dbt, Google Analytics.\",\n  \"Customer Support Specialist\": \"1+ year in customer support; fluent Arabic and English (written and spoken); experience with a help-desk tool such as Zendesk, Freshdesk or HubSpot; clear written communication; problem solving and patience; willingness to work shifts. Nice to have: technical or SaaS product support.\"\n})[$('Current Application').item.json.Position] }}",
+              "type": "string"
+            },
+            {
+              "id": "48fdbfe1-f95a-4e46-a58b-504705ead310",
+              "name": "cvText",
+              "value": "={{ $json.cvText }}",
+              "type": "string"
+            },
+            {
+              "id": "d2684517-c0f4-4db9-8d9d-0232e894cdb6",
+              "name": "readMethod",
+              "value": "={{ $json.readMethod }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        2272,
+        64
+      ],
+      "id": "5add34de-e499-4c07-9509-a5f050adcc0c",
+      "name": "Prepare Application"
+    },
+    {
+      "parameters": {
+        "text": "={{ $json.cvText }}",
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"years_experience\": {\n      \"type\": \"number\",\n      \"description\": \"Total years of professional work experience. Count internships separately and estimate their duration when available. Return 0 if no experience is found.\"\n    },\n    \"education\": {\n      \"type\": \"string\",\n      \"description\": \"Highest degree, university or institution, field of study, and graduation year if available.\"\n    },\n    \"current_or_last_role\": {\n      \"type\": \"string\",\n      \"description\": \"Candidate's current job title and company, or most recent job title and company if not currently employed.\"\n    },\n    \"top_skills\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      },\n      \"description\": \"List of the candidate's most relevant technical and professional skills extracted from the CV.\"\n    },\n    \"language\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      },\n      \"description\": \"Languages spoken by the candidate and their proficiency levels when mentioned, such as English (B2), Arabic (Native).\"\n    }\n  },\n  \"required\": [\n    \"years_experience\",\n    \"education\",\n    \"current_or_last_role\",\n    \"top_skills\",\n    \"language\"\n  ],\n  \"additionalProperties\": false\n}",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.informationExtractor",
+      "typeVersion": 1.2,
+      "position": [
+        2512,
+        64
+      ],
+      "id": "26030738-3dd2-4f69-b268-42235f555088",
+      "name": "Information Extractor",
+      "retryOnFail": true,
+      "waitBetweenTries": 3000,
+      "notesInFlow": false,
+      "alwaysOutputData": false,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.1-flash-lite",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        2512,
+        256
+      ],
+      "id": "15de6089-eb37-4c71-b30c-f69e50d6a1da",
+      "name": "Google Gemini Chat Model"
+    },
+    {
+      "parameters": {
+        "resource": "document",
+        "modelId": {
+          "__rl": true,
+          "value": "YOUR_ID",
+          "mode": "list"
+        },
+        "text": "Transcribe all the text in this CV exactly as written, section by section. return only the transcribed text in field name cvText.",
+        "inputType": "binary",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        1792,
+        80
+      ],
+      "id": "5d553b01-9820-48e8-8454-6fad73ca92fe",
+      "name": "OCR Scanned CV",
+      "retryOnFail": true,
+      "waitBetweenTries": 1000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are an expert Technical Recruiter and HR Hiring Specialist.\n\nYour task is to evaluate a candidate's CV against a specific Job Description and provide an objective, evidence-based hiring assessment.\n\n### INPUT\n\nCandidate CV:\n{{ $('Prepare Application').item.json.cvText }}\n\nJob Description:\n{{ $('Prepare Application').item.json.jobRequirements }}\n\n### EVALUATION REQUIREMENTS\n\nEvaluate the candidate using the following fields:\n\n**1. score**\n- Assign a score between 0 and 100.\n- Consider technical skills, relevant experience, education, and job requirements.\n- 90–100: Excellent candidate.\n- 75–89: Strong candidate.\n- 60–74: Potential candidate.\n- 40–59: Weak candidate.\n- 0–39: Poor match.\n\n**2. recommendation**\nChoose exactly one:\n- interview: if score 75-100.\n- maybe: if score 59-75.\n- reject: if score 0-59.\n\n**3. matched_requirements**\n- List the job requirements that the candidate demonstrably satisfies.\n- Include evidence from the CV where possible.\n- Do not match skills based on assumptions.\n\n**4. missing_requirements**\n- List important job requirements that are not demonstrated in the CV.\n- Focus on essential technical skills, qualifications, and experience.\n- Do not assume the candidate lacks a skill simply because it is not mentioned.\n\n**5. strength**\n- Identify the candidate's strongest qualifications.\n- Highlight relevant projects, technical skills, achievements, certifications, and experience.\n- Focus on strengths that make the candidate suitable for the position.\n\n**6. concerns**\n- Identify potential weaknesses or areas requiring clarification.\n- Examples: limited experience, missing certifications, unclear project contributions, employment gaps, or insufficient evidence of required skills.\n- Do not invent negative information.\n\n**7. interview_question**\n- Generate 5 specific and relevant interview questions.\n- Questions must evaluate the candidate's actual skills and experience.\n- Include technical and practical questions related to the job.\n- Include questions that investigate missing requirements or concerns when relevant.\n\n### IMPORTANT RULES\n\n- Evaluate only based on the provided CV and Job Description.\n- Never invent information or qualifications.\n- Be fair and objective.\n- Prioritize actual experience and demonstrated skills over keyword matching.\n- Do not penalize candidates based on age, gender, nationality, or other irrelevant personal characteristics.\n- Keep all responses concise and professional.\n- If information is unavailable, clearly indicate that it was not provided.",
+        "hasOutputParser": true,
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        2880,
+        48
+      ],
+      "id": "4216c385-3959-4d83-aceb-10878f30b8aa",
+      "name": "Basic LLM Chain",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.1-flash-lite",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        2752,
+        288
+      ],
+      "id": "f7e43e4d-878b-4cdd-bab7-91876d768081",
+      "name": "Google Gemini Chat Model1"
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "\n{\n  \"type\": \"object\",\n  \"properties\": {\n    \"score\": {\n      \"type\": \"integer\"\n    },\n    \"recommendation\": {\n      \"type\": \"string\",\n      \"enum\": [\"interview\", \"maybe\", \"reject\"]\n    },\n    \"matched_requirements\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      }\n    },\n    \"missing_requirements\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      }\n    },\n    \"strength\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      }\n    },\n    \"concerns\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      }\n    },\n    \"interview_question\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      }\n    }\n  },\n  \"required\": [\n    \"score\",\n    \"recommendation\",\n    \"matched_requirements\",\n    \"missing_requirements\",\n    \"strength\",\n    \"concerns\",\n    \"interview_question\"\n  ],\n  \"additionalProperties\": false\n}\n",
+        "autoFix": true
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        2944,
+        256
+      ],
+      "id": "1f56c557-e2b5-4ece-9c96-3934dea1e0f3",
+      "name": "Structured Output Parser"
+    },
+    {
+      "parameters": {
+        "jsCode": "\n// 1. Get AI output\nlet ai = $json.output ?? $json.text ?? $json;\n\n// Parse JSON if returned as a string\nif (typeof ai === \"string\") {\n  ai = ai.replace(/```json|```/g, \"\").trim();\n  ai = JSON.parse(ai);\n}\n\n// Handle nested output\nif (ai.output && typeof ai.output === \"object\") {\n  ai = ai.output;\n}\n\n// 2. Get applicant information\nconst application = $('Prepare Application').first().json;\nconst current = $('Current Application').first().json;\n\n// 3. Validate score\nconst score = Number(ai.score);\n\nif (\n  !Number.isInteger(score) ||\n  score < 0 ||\n  score > 100\n) {\n  throw new Error(\"Invalid score: must be an integer between 0 and 100\");\n}\n\n// 4. Determine recommendation automatically\nlet recommendation;\n\nif (score >= 75) {\n  recommendation = \"interview\";\n} else if (score >= 60) {\n  recommendation = \"maybe\";\n} else {\n  recommendation = \"reject\";\n}\n\n// 5. Helper to convert arrays into readable strings\nconst toText = (value) => {\n  if (Array.isArray(value)) return value.join(\", \");\n  return value ?? \"\";\n};\n\n// 6. Build final output\nconst result = {\n  appliedAt: application[\"applied at\"] ?? \"\",\n  name: application.Name ?? \"\",\n  email: application.Email ?? \"\",\n  position: application.Position ?? \"\",\n  motivation: application.Motivation ?? \"\",\n  readMethod: application.readMethod ?? \"\",\n  cvFileId: current[\"CV File ID\"] ?? \"\",\n\n  score: score,\n  recommendation: recommendation,\n\n  matched_requirements: ai.matched_requirements ?? [],\n  missing_requirements: ai.missing_requirements ?? [],\n\n  strengths: toText(ai.strengths ?? ai.strength),\n\n  concerns: toText(ai.concerns),\n\n  interview_questions:\n    ai.interview_questions ?? ai.interview_question ?? [],\n\n  yearsExperience:\n    $('Information Extractor').first().json.output.years_experience ?? 0,\n\n  topSkills: toText(ai.topSkills ?? ai.top_skills),\n\n  valid: true,\n\n  problems: toText(ai.problems)\n};\n\n// 7. Return final item\nreturn {\n  json: result\n};\n\n\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3264,
+        32
+      ],
+      "id": "c2f6b88c-f3b8-4682-bd80-2795a4309910",
+      "name": "AI CV Evaluation Validator"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "5152da14-55ea-45e9-a42a-69f689bdef3a",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        3440,
+        32
+      ],
+      "id": "349ecfd7-2b2d-49dd-87f2-c1a5e38c0e59",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $('AI CV Evaluation Validator').item.json.recommendation }}",
+                    "rightValue": "interview",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "2b5c0656-73df-4898-bcbd-3e8e54d22bdf"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "interview"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "4632af15-252d-4c59-b85e-66b9e2e25eea",
+                    "leftValue": "={{ $('AI CV Evaluation Validator').item.json.recommendation }}",
+                    "rightValue": "maybe",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "maybe"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "2f893ad8-2fec-45c1-bd6d-21b059f66790",
+                    "leftValue": "={{ $('AI CV Evaluation Validator').item.json.recommendation }}",
+                    "rightValue": "reject",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "reject"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        3680,
+        0
+      ],
+      "id": "3a6da530-c19d-49fd-b2eb-8891f2296879",
+      "name": "Switch"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.1-flash-lite",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        2944,
+        416
+      ],
+      "id": "fb0d1149-3ed0-4d99-b7bd-80b465dc1157",
+      "name": "Google Gemini Chat Model2"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('AI CV Evaluation Validator').item.json.email }}",
+        "subject": "Congratulations! You've Been Shortlisted – Next Steps",
+        "message": "= <!DOCTYPE html> <html> <head>   <meta charset=\"UTF-8\">   <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">   <title>Application Update</title> </head>  <body style=\"margin:0; padding:0; background-color:#f4f6f9; font-family:Arial, sans-serif;\">    <table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"          style=\"background-color:#f4f6f9; padding:30px 10px;\">     <tr>       <td align=\"center\">          <table width=\"600\" cellpadding=\"0\" cellspacing=\"0\"                style=\"max-width:600px; background:#ffffff; border-radius:12px; overflow:hidden;\">            <!-- Header -->           <tr>             <td style=\"background:#172554; padding:30px; text-align:center;\">               <h1 style=\"color:#ffffff; margin:0; font-size:25px;\">                 Congratulations!               </h1>               <p style=\"color:#cbd5e1; margin:10px 0 0;\">                 Your Application Has Been Shortlisted               </p>             </td>           </tr>            <!-- Content -->           <tr>             <td style=\"padding:35px 30px; color:#334155;\">                <h2 style=\"font-size:20px; color:#0f172a;\">                 Hello {{ $('AI CV Evaluation Validator').item.json.name }},               </h2>                <p style=\"font-size:15px; line-height:1.7;\">                 Thank you for your interest in joining our team and for                 taking the time to submit your application.               </p>                <p style=\"font-size:15px; line-height:1.7;\">                 We are pleased to inform you that your application for the                 <strong>{{ $('AI CV Evaluation Validator').item.json.position }}</strong> position has been                 shortlisted, and we would like to move forward with the                 next stage of our recruitment process.               </p>                <!-- Next Step -->               <table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"                      style=\"background:#eff6ff; border-left:4px solid #2563eb; margin:25px 0;\">                 <tr>                   <td style=\"padding:20px;\">                     <h3 style=\"color:#1e40af; margin:0 0 10px;\">                       What's Next?                     </h3>                     <p style=\"font-size:14px; line-height:1.7; margin:0; color:#334155;\">                       Please reply directly to this email using the same                       email address where you received this message.                       Our recruitment team will then guide you through                       the next steps, including the interview process.                     </p>                   </td>                 </tr>               </table>                <p style=\"font-size:15px; line-height:1.7;\">                 We look forward to hearing from you and learning more                 about your experience and skills.               </p>                <p style=\"font-size:15px; line-height:1.7;\">                 Best regards,<br>                 <strong>Recruitment Team</strong>               </p>              </td>           </tr>            <!-- Footer -->           <tr>             <td style=\"background:#f8fafc; padding:20px; text-align:center;\">               <p style=\"font-size:12px; color:#64748b; margin:0;\">                 This email was sent regarding your job application.               </p>             </td>           </tr>          </table>        </td>     </tr>   </table>  </body> </html>",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        3968,
+        -112
+      ],
+      "id": "a5a5300d-8db7-4171-b581-eb2d17cb090f",
+      "name": "notify accepted candidate"
+    },
+    {
+      "parameters": {
+        "sendTo": "YOUR_SENDTO",
+        "subject": "=New Shortlisted Candidate – {{ $('AI CV Evaluation Validator').item.json.name }}",
+        "message": "= <!DOCTYPE html> <html> <body style=\"font-family:Arial,sans-serif;background:#f4f6f9;padding:20px;\">  <div style=\"max-width:600px;margin:auto;background:#fff;padding:30px;border-radius:10px;\">  <h2 style=\"color:#172554;\">New Candidate Shortlisted</h2>  <p>Hello HR Team,</p>  <p> A new candidate has successfully passed the initial CV screening and has been shortlisted for the next recruitment stage. </p>  <h3 style=\"color:#172554;\">Candidate Information</h3>  <p><strong>Name:</strong> {{ $json.name }}</p> <p><strong>Email:</strong> {{ $json.email }}</p> <p><strong>Position:</strong> {{ $json.position }}</p> <p><strong>Application Date:</strong> {{ $json.appliedAt }}</p>  <hr>  <h3 style=\"color:#172554;\">AI Evaluation Summary</h3>  <p><strong>Score:</strong> {{ $json.score }}/100</p> <p><strong>Recommendation:</strong> {{ $json.recommendation }}</p>  <p><strong>Matched Requirements:</strong><br> {{ $json.matched_requirements.join(\", \") }}</p>  <p><strong>Missing Requirements:</strong><br> {{ $json.missing_requirements.join(\", \") }}</p>  <p><strong>Strengths:</strong><br> {{ $json.strengths }}</p>  <p><strong>Concerns:</strong><br> {{ $json.concerns }}</p>  <h3 style=\"color:#172554;\">Recommended Next Step</h3>  <p> Please review the candidate's application and coordinate the next stage of the recruitment process, including scheduling an interview. </p>  <p>Best regards,<br> <strong>AI Recruitment Automation System</strong></p>  </div> </body> </html>",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        4304,
+        -112
+      ],
+      "id": "cef82377-4d99-43df-ba51-15e9b87dd9be",
+      "name": "brief hr"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('AI CV Evaluation Validator').item.json.email }}",
+        "subject": "=Application Update – {{ $('AI CV Evaluation Validator').item.json.position }}",
+        "message": "= <!DOCTYPE html> <html> <head>   <meta charset=\"UTF-8\"> </head>  <body style=\"margin:0;padding:20px;background:#f4f6f9;font-family:Arial,sans-serif;\">  <div style=\"max-width:600px;margin:auto;background:#ffffff;border-radius:10px;overflow:hidden;\">    <!-- Header -->   <div style=\"background:#172554;padding:30px;text-align:center;\">     <h2 style=\"color:#ffffff;margin:0;\">Application Update</h2>     <p style=\"color:#cbd5e1;margin:10px 0 0;\">       Recruitment Process Notification     </p>   </div>    <!-- Content -->   <div style=\"padding:30px;color:#334155;\">      <h3 style=\"color:#172554;\">       Hello {{ $('AI CV Evaluation Validator').item.json.name }},     </h3>      <p style=\"font-size:15px;line-height:1.8;\">       Thank you for your interest in joining our team and for taking       the time to apply for the       <strong>{{ $('AI CV Evaluation Validator').item.json.position }}</strong> position.     </p>      <p style=\"font-size:15px;line-height:1.8;\">       After carefully reviewing your application and evaluating       your qualifications against the current requirements of the role,       we regret to inform you that we will not be moving forward       with your application at this time.     </p>      <p style=\"font-size:15px;line-height:1.8;\">       This decision was based on the specific requirements of the       current position and does not diminish the value of your skills,       experience, or potential.     </p>      <p style=\"font-size:15px;line-height:1.8;\">       We sincerely appreciate your time and effort throughout       the application process. We encourage you to apply for       future opportunities that match your experience and interests.     </p>      <p style=\"font-size:15px;line-height:1.8;\">       We wish you the very best in your professional journey.     </p>      <p style=\"font-size:15px;line-height:1.8;\">       Best regards,<br>       <strong>Recruitment Team</strong>     </p>    </div>    <!-- Footer -->   <div style=\"background:#f8fafc;padding:20px;text-align:center;\">     <p style=\"font-size:12px;color:#64748b;margin:0;\">       Thank you for considering us as your next career opportunity.     </p>   </div>  </div>  </body> </html>",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        3968,
+        256
+      ],
+      "id": "7945af3c-4c51-46df-863a-d77104a26530",
+      "name": "notify rejected"
+    },
+    {
+      "parameters": {
+        "sendTo": "=you@example.com",
+        "subject": "=Candidate Review Required – {{ $('AI CV Evaluation Validator').item.json.name }} – {{ $('AI CV Evaluation Validator').item.json.position }}",
+        "message": "=\n<!DOCTYPE html>\n<html>\n<body style=\"margin:0;padding:20px;background:#f4f6f9;font-family:Arial,sans-serif;\">\n\n<div style=\"max-width:600px;margin:auto;background:#ffffff;border-radius:10px;overflow:hidden;\">\n\n  <div style=\"background:#92400e;padding:25px;text-align:center;\">\n    <h2 style=\"color:#ffffff;margin:0;\">Candidate Review Required</h2>\n    <p style=\"color:#fef3c7;margin:10px 0 0;\">Manual HR Assessment Needed</p>\n  </div>\n\n  <div style=\"padding:30px;color:#334155;\">\n\n    <p>Hello HR Team,</p>\n\n    <p>\n      A new candidate has been evaluated by our AI recruitment system.\n      The candidate shows potential but requires further human assessment\n      before making a final recruitment decision.\n    </p>\n\n    <h3 style=\"color:#172554;\">Candidate Information</h3>\n\n    <p><strong>Name:</strong> {{ $('AI CV Evaluation Validator').item.json.name }}</p>\n    <p><strong>Email:</strong> {{ $('AI CV Evaluation Validator').item.json.email }}</p>\n    <p><strong>Position:</strong> {{ $('AI CV Evaluation Validator').item.json.position }}</p>\n    <p><strong>Application Date:</strong> {{ $('AI CV Evaluation Validator').item.json.appliedAt }}</p>\n\n    <hr style=\"border:0;border-top:1px solid #e2e8f0;\">\n\n    <h3 style=\"color:#172554;\">AI Evaluation Summary</h3>\n\n    <p><strong>Score:</strong> {{ $('AI CV Evaluation Validator').item.json.score }}/100</p>\n    <p><strong>Recommendation:</strong>\n      <span style=\"color:#b45309;font-weight:bold;\">MAYBE</span>\n    </p>\n\n    <p><strong>Matched Requirements:</strong><br>\n    {{ $('AI CV Evaluation Validator').item.json.matched_requirements.join(\", \") }}</p>\n\n    <p><strong>Missing Requirements:</strong><br>\n    {{ $('AI CV Evaluation Validator').item.json.missing_requirements.join(\", \") }}</p>\n\n    <p><strong>Strengths:</strong><br>\n    {{ $('AI CV Evaluation Validator').item.json.strengths }}</p>\n\n    <p><strong>Concerns:</strong><br>\n    {{ $('AI CV Evaluation Validator').item.json.concerns }}</p>\n\n    <hr style=\"border:0;border-top:1px solid #e2e8f0;\">\n\n    <h3 style=\"color:#172554;\">Recommended HR Actions</h3>\n\n    <p>Please review the candidate's CV and evaluation, then decide on the most appropriate next step:</p>\n\n    <ul style=\"line-height:1.8;\">\n      <li>Send the candidate a technical assessment task to evaluate practical skills.</li>\n      <li>Schedule an initial interview to clarify experience and technical knowledge.</li>\n      <li>Request additional information if important qualifications are unclear.</li>\n    </ul>\n\n    <h3 style=\"color:#172554;\">Suggested Interview Questions</h3>\n\n    <ol style=\"line-height:1.8;\">\n      {{ $('AI CV Evaluation Validator').item.json.interview_questions.map(q => `<li>${q}</li>`).join(\"\") }}\n    </ol>\n\n    <p>\n      Please make the final decision based on your professional assessment.\n      The AI recommendation is only a preliminary screening result.\n    </p>\n\n    <p>\n      Best regards,<br>\n      <strong>AI Recruitment Automation System</strong>\n    </p>\n\n  </div>\n\n  <div style=\"background:#f8fafc;padding:15px;text-align:center;\">\n    <p style=\"font-size:12px;color:#64748b;margin:0;\">\n      Internal HR Notification – Confidential\n    </p>\n  </div>\n\n</div>\n</body>\n</html>\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        3968,
+        80
+      ],
+      "id": "827825cd-4ab8-4fd1-ac1d-b4e50ece54d4",
+      "name": "brief hr for maybe interviewed"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Score": "={{ $('AI CV Evaluation Validator').item.json.score }}",
+            "Recommendation": "={{ $('AI CV Evaluation Validator').item.json.recommendation }}",
+            "Years Experience": "={{ $('Information Extractor').item.json.output.years_experience }}",
+            "Matched": "={{ $('AI CV Evaluation Validator').item.json.matched_requirements }}",
+            "Missing": "={{ $('AI CV Evaluation Validator').item.json.missing_requirements }}",
+            "Top Skills": "={{ $('Information Extractor').item.json.output.top_skills }}",
+            "Read Method": "={{ $('AI CV Evaluation Validator').item.json.readMethod }}",
+            "Problems": "={{ $('AI CV Evaluation Validator').item.json.problems }}",
+            "Status": "={{ \n  $('AI CV Evaluation Validator').item.json.recommendation === 'maybe'\n    ? 'underreview'\n    : 'reviewed'\n}}",
+            "CV File ID": "={{ $('AI CV Evaluation Validator').item.json.cvFileId }}",
+            "Evaluated At": "0"
+          },
+          "matchingColumns": [
+            "CV File ID"
+          ],
+          "schema": [
+            {
+              "id": "Applied At",
+              "displayName": "Applied At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Name",
+              "displayName": "Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Position",
+              "displayName": "Position",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Motivation",
+              "displayName": "Motivation",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "CV File ID",
+              "displayName": "CV File ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "CV Link",
+              "displayName": "CV Link",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Score",
+              "displayName": "Score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Recommendation",
+              "displayName": "Recommendation",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Years Experience",
+              "displayName": "Years Experience",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Top Skills",
+              "displayName": "Top Skills",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Matched",
+              "displayName": "Matched",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Missing",
+              "displayName": "Missing",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Read Method",
+              "displayName": "Read Method",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Problems",
+              "displayName": "Problems",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Evaluated At",
+              "displayName": "Evaluated At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        5088,
+        720
+      ],
+      "id": "c13ce8a2-26fa-4a77-a84b-f4975d5c1d28",
+      "name": "Update row in sheet"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "82264a85-c919-437c-8174-36ce1733c220",
+              "name": "CV File ID",
+              "value": "={{ $json[\"CV File ID\"] }}",
+              "type": "string"
+            },
+            {
+              "id": "3889e429-0428-424f-9775-ec729140188a",
+              "name": "Name",
+              "value": "={{ $json.Name }}",
+              "type": "string"
+            },
+            {
+              "id": "304064d3-4186-41e0-8e81-fb78857c212e",
+              "name": "Email",
+              "value": "={{ $json.Email }}",
+              "type": "string"
+            },
+            {
+              "id": "bae3cb5b-486b-4d5e-9a2c-d7d8a93b8ad3",
+              "name": "Position",
+              "value": "={{ $json.Position }}",
+              "type": "string"
+            },
+            {
+              "id": "2d68c02c-eb22-4595-aaa5-5a4f133f9be9",
+              "name": "problem ",
+              "value": "=Aautomatic node filed :({{ $prevNode.name }}):{{ $json.error?.massege || $json.error|| 'unkownerror'}}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        3264,
+        544
+      ],
+      "id": "72202dcc-0f8e-465e-9869-72dea41f6131",
+      "name": "Error Handling"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "dde205bc-3423-4b25-8631-a3e73061278d",
+              "name": "cvFileId",
+              "value": "={{ $json.cvFileId }}",
+              "type": "string"
+            },
+            {
+              "id": "6688470e-6077-483c-813d-386b81df5ac7",
+              "name": "name",
+              "value": "={{ $json.name }}",
+              "type": "string"
+            },
+            {
+              "id": "e0bcda26-5a95-48cc-9117-b8215d0bfbe3",
+              "name": "email",
+              "value": "={{ $json.email }}",
+              "type": "string"
+            },
+            {
+              "id": "88300a7e-6ae6-42f7-b762-37779db134a5",
+              "name": "position",
+              "value": "={{ $json.position }}",
+              "type": "string"
+            },
+            {
+              "id": "938d8f7b-a880-4168-98b0-ca62849802f5",
+              "name": "problems",
+              "value": "={{ $json.problems }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        3696,
+        544
+      ],
+      "id": "c4e65466-da29-4a67-9d33-279615779cfe",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "CV File ID": "={{ $('If').item.json.cvFileId }}",
+            "Status": "manual review",
+            "Problems": "={{ $json.problems }}",
+            "Evaluated At": "={{ $now.format('yyyy-MM-dd') }}"
+          },
+          "matchingColumns": [
+            "CV File ID"
+          ],
+          "schema": [
+            {
+              "id": "Applied At",
+              "displayName": "Applied At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Name",
+              "displayName": "Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Position",
+              "displayName": "Position",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Motivation",
+              "displayName": "Motivation",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "CV File ID",
+              "displayName": "CV File ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "CV Link",
+              "displayName": "CV Link",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Score",
+              "displayName": "Score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Recommendation",
+              "displayName": "Recommendation",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Years Experience",
+              "displayName": "Years Experience",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Top Skills",
+              "displayName": "Top Skills",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Matched",
+              "displayName": "Matched",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Missing",
+              "displayName": "Missing",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Read Method",
+              "displayName": "Read Method",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Problems",
+              "displayName": "Problems",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Evaluated At",
+              "displayName": "Evaluated At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        4272,
+        544
+      ],
+      "id": "a954d89d-0987-4d2f-a4b4-5d451f2ee029",
+      "name": "Update row in sheet1"
+    }
+  ],
+  "connections": {
+    "Run Batch Now": {
+      "main": [
+        [
+          {
+            "node": "Get New Applications",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every Hour": {
+      "main": [
+        [
+          {
+            "node": "Get New Applications",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get New Applications": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Applications",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Applications": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Current Application",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Current Application": {
+      "main": [
+        [
+          {
+            "node": "Download CV",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download CV": {
+      "main": [
+        [
+          {
+            "node": "Extract CV Text",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Error Handling",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract CV Text": {
+      "main": [
+        [
+          {
+            "node": "If Readable PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If Readable PDF": {
+      "main": [
+        [
+          {
+            "node": "CV Text(PDF)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "OCR Scanned CV",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CV Text(PDF)": {
+      "main": [
+        [
+          {
+            "node": "Prepare Application",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CV Text(OCR)": {
+      "main": [
+        [
+          {
+            "node": "Prepare Application",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Application": {
+      "main": [
+        [
+          {
+            "node": "Information Extractor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Information Extractor": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Error Handling",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Information Extractor",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OCR Scanned CV": {
+      "main": [
+        [
+          {
+            "node": "CV Text(OCR)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Error Handling",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "AI CV Evaluation Validator",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Error Handling",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI CV Evaluation Validator": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "notify accepted candidate",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "brief hr for maybe interviewed",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "notify rejected",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model2": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Structured Output Parser",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "notify accepted candidate": {
+      "main": [
+        [
+          {
+            "node": "brief hr",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "brief hr": {
+      "main": [
+        [
+          {
+            "node": "Update row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "brief hr for maybe interviewed": {
+      "main": [
+        [
+          {
+            "node": "Update row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update row in sheet": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Applications",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "notify rejected": {
+      "main": [
+        [
+          {
+            "node": "Update row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Error Handling": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Update row in sheet1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update row in sheet1": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Applications",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "cM5Q4ZgBguLd2VMf",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "nodeGroups": []
+}

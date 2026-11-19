@@ -1,0 +1,876 @@
+{
+  "name": "Error notifying",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        -48,
+        224
+      ],
+      "id": "e25b38c8-2a07-42f4-89e1-9123aed08be0",
+      "name": "On Workflow Error"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "65048f63-89fe-4276-8803-d555ddbf798c",
+              "leftValue": "={{ $('Check Throttle').item.json.sendNow }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1088,
+        224
+      ],
+      "id": "309527fc-b387-4a1f-b865-9a44558486e3",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "Fingerprint",
+              "lookupValue": "={{ $json.fingerprint }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        400,
+        224
+      ],
+      "id": "0b765317-4c30-4ad2-9440-ed569fd35272",
+      "name": "Get row(s) in sheet",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Turn the raw error into a classified record: what broke, how bad it is, and what to do.\nconst e = $input.first().json;\nconst message = String(e.execution?.error?.message || e.trigger?.error?.message || 'No error message');\nconst description = String(e.execution?.error?.description || e.trigger?.error?.description || '');\nconst workflow = e.workflow?.name || 'Unknown workflow';\nconst node = e.execution?.lastNodeExecuted || e.trigger?.node?.name || 'Trigger';\nconst text = (message + ' ' + description).toLowerCase();\n \n// First matching rule wins, so the most specific rules come first.\nconst rules = [\n  { type: 'auth', severity: 'critical',\n    pattern: /401|403|unauthori[sz]ed|forbidden|invalid_grant|invalid credentials|token (has )?expired|reauthori|access denied/,\n    fix: 'Reconnect the credential used by this node (Credentials, then Reconnect), then retry the execution. Retrying alone will not help.' },\n  { type: 'rate_limit', severity: 'warning',\n    pattern: /429|rate limit|too many requests|quota|resource has been exhausted/,\n    fix: 'Temporary. The next scheduled run usually succeeds. If it keeps happening, run the batch less often or upgrade the API plan.' },\n  { type: 'network', severity: 'warning',\n    pattern: /timeout|timed out|etimedout|econnreset|econnrefused|enotfound|socket hang up|\\b50[234]\\b|service unavailable|bad gateway/,\n    fix: 'Temporary network or service problem. Retry the execution; check the service status page if it repeats.' },\n  { type: 'ai_output', severity: 'warning',\n    pattern: /output parser|could not parse|parseable|unexpected token|json|schema/,\n    fix: 'The AI returned an unexpected format. Retry once; if it repeats, tighten the prompt or the output schema.' },\n  { type: 'data', severity: 'critical',\n    pattern: /cannot read propert|undefined|is not defined|not found|no column|missing|invalid syntax|expression|does not exist/,\n    fix: 'Data or workflow bug. Open the execution, find the input that broke this node, fix the data or the expression, then retry.' },\n];\nconst rule = rules.find(r => r.pattern.test(text)) ||\n  { type: 'unknown', severity: 'critical', fix: 'Unrecognised error. Open the execution and read the full error.' };\n \n// Business rule: anything failing in Intake affects candidates directly, so it is always critical.\nconst severity = /intake/i.test(workflow) ? 'critical' : rule.severity;\n \nreturn [{ json: {\n  time: $now.setZone('Africa/Cairo').toFormat('yyyy-MM-dd HH:mm'),\n  epochMinute: Math.floor(Date.now() / 60000),\n  workflow, node, type: rule.type, severity,\n  message: message.slice(0, 500), fix: rule.fix,\n  executionId: String(e.execution?.id ?? ''),\n  executionUrl: e.execution?.url || '',\n  fingerprint: [workflow, node, rule.type].join(' | '),\n} }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        160,
+        224
+      ],
+      "id": "d8bfe7b8-9ef5-4217-9aa3-771994bcb066",
+      "name": "Classify Error"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Time": "={{ $json.time }}",
+            "Workflow": "={{ $json.workflow }}",
+            "Node": "={{ $json.node }}",
+            "Type": "={{ $json.type }}",
+            "Severity": "={{ $json.severity }}",
+            "Message": "={{ $json.message }}",
+            "Suggested Fix": "={{ $json.fix }}",
+            "Execution ID": "={{ $json.executionId }}",
+            "Execution Link": "={{ $json.executionUrl }}",
+            "Fingerprint": "={{ $json.fingerprint }}",
+            "Epoch Minute": "={{ $json.epochMinute }}",
+            "Alerted": "={{ $json.alerted }}",
+            "Status": "=open"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Time",
+              "displayName": "Time",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Workflow",
+              "displayName": "Workflow",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Node",
+              "displayName": "Node",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Type",
+              "displayName": "Type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Severity",
+              "displayName": "Severity",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Message",
+              "displayName": "Message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Suggested Fix",
+              "displayName": "Suggested Fix",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Execution ID",
+              "displayName": "Execution ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Execution Link",
+              "displayName": "Execution Link",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Fingerprint",
+              "displayName": "Fingerprint",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Epoch Minute",
+              "displayName": "Epoch Minute",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Alerted",
+              "displayName": "Alerted",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        832,
+        224
+      ],
+      "id": "40f7be39-e486-45d9-a8fb-dfc71bf07fab",
+      "name": "Append row in sheet"
+    },
+    {
+      "parameters": {
+        "jsCode": "// ALERT THROTTLING: one email per problem per hour, not one per failure.\nconst err = $('Classify Error').first().json;\nconst WINDOW_MINUTES = 60;\nconst num = v => Number(String(v ?? '').replace(/,/g, ''));\n \nconst alertedRecently = $input.all().some(r =>\n  r.json.Fingerprint === err.fingerprint &&\n  r.json.Alerted === 'yes' &&\n  err.epochMinute - num(r.json['Epoch Minute']) < WINDOW_MINUTES);\n \n// Critical errors email now (unless throttled); warnings wait for the daily digest.\nlet alerted = 'digest only';\nif (err.severity === 'critical') alerted = alertedRecently ? 'throttled' : 'yes';\n \nreturn [{ json: { ...err, alerted, sendNow: alerted === 'yes' } }];;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        608,
+        224
+      ],
+      "id": "3be62a89-2489-496e-95a9-e8785331fd4c",
+      "name": "Check Throttle",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "sendTo": "YOUR_SENDTO",
+        "subject": "={{ '🚨 ' + $json[\"Severity\"] + ' Workflow Error: ' + $json[\"Workflow\"] }}",
+        "message": "={{ ` <div style=\"font-family: Arial, sans-serif; max-width: 600px; margin: auto; color: #333;\">    <div style=\"background: #b91c1c; color: white; padding: 20px; border-radius: 8px 8px 0 0;\">     <h2 style=\"margin: 0;\">🚨 Workflow Error Alert</h2>     <p style=\"margin-bottom: 0;\">An error has occurred in your automation system.</p>   </div>    <div style=\"padding: 20px; border: 1px solid #ddd;\">      <h3>Error Details</h3>      <p><b>Workflow:</b> ${$json[\"Workflow\"]}</p>     <p><b>Failed Node:</b> ${$json[\"Node\"]}</p>     <p><b>Error Type:</b> ${$json[\"Type\"]}</p>     <p><b>Severity:</b> ${$json[\"Severity\"]}</p>     <p><b>Time:</b> ${$json[\"Time\"]}</p>      <hr style=\"border: 0; border-top: 1px solid #ddd;\">      <h3>Error Message</h3>     <div style=\"background: #fff1f2; padding: 12px; border-radius: 5px;\">       ${$json[\"Message\"]}     </div>      <h3>Suggested Fix</h3>     <div style=\"background: #f3f4f6; padding: 12px; border-radius: 5px;\">       ${$json[\"Suggested Fix\"]}     </div>      <h3>Execution Information</h3>     <p><b>Execution ID:</b> ${$json[\"Execution ID\"]}</p>      <p>       <a href=\"${$json[\"Execution Link\"]}\"          style=\"background: #2563eb; color: white; padding: 12px 18px;          text-decoration: none; border-radius: 5px; display: inline-block;\">          Open Failed Execution       </a>     </p>    </div>    <div style=\"padding: 15px; background: #f3f4f6; color: #666; font-size: 12px;\">     Automated notification from the AI CV Screening System.     Please investigate this issue.   </div>  </div> ` }}",
+        "options": {
+          "appendAttribution": true
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1344,
+        208
+      ],
+      "id": "8aff9ce5-94b7-455c-9009-5aa095e7d7d0",
+      "name": "Alert Admin"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -48,
+        480
+      ],
+      "id": "b58b58d7-8ac6-4d4e-9076-27772382e769",
+      "name": "Every Morning 8 AM"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        208,
+        480
+      ],
+      "id": "555aa71b-e8ab-41c4-96ca-8d348942cb8e",
+      "name": "Get row(s) in sheet1",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst rows = $input.all().map(item => item.json);\n\nconst now = Date.now();\nconst last24Hours = now - (24 * 60 * 60 * 1000);\n\n// Get error timestamp\nfunction getErrorTime(row) {\n  if (row[\"Epoch Minute\"] !== undefined &&\n      row[\"Epoch Minute\"] !== \"\") {\n    return Number(row[\"Epoch Minute\"]) * 60000;\n  }\n\n  if (!row[\"Time\"]) return NaN;\n\n  let dateString = String(row[\"Time\"]);\n\n  if (!/[zZ]|[+-]\\d{2}:\\d{2}$/.test(dateString)) {\n    dateString = dateString.replace(\" \", \"T\");\n\n    if (/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$/.test(dateString)) {\n      dateString += \":00\";\n    }\n\n    dateString += \"+02:00\";\n  }\n\n  return Date.parse(dateString);\n}\n\n// Filter last 24 hours\nconst recentErrors = rows.filter(row => {\n  const timestamp = getErrorTime(row);\n\n  return Number.isFinite(timestamp) &&\n    timestamp >= last24Hours &&\n    timestamp <= now;\n});\n\n// Count total errors\nconst total_24h = recentErrors.length;\n\n// Count critical errors\nconst critical_24h = recentErrors.filter(row =>\n  String(row[\"Severity\"] || \"\").toLowerCase() === \"critical\"\n).length;\n\n// Count open errors\nconst openErrors = recentErrors.filter(row =>\n  String(row[\"Status\"] || \"\").trim().toLowerCase() === \"open\"\n);\n\nconst open_Count = openErrors.length;\n\n// Count errors by type\nconst typeCounts = {};\n\nfor (const row of recentErrors) {\n  const type = String(row[\"Type\"] || \"unknown\");\n\n  typeCounts[type] = (typeCounts[type] || 0) + 1;\n}\n\n// Prepare type list\nconst type_List = Object.entries(typeCounts).map(([type, count]) => ({\n  type,\n  count\n}));\n\n// Prepare open errors list\nconst open_list = openErrors.map(row => ({\n  Time: row[\"Time\"],\n  Workflow: row[\"Workflow\"],\n  Node: row[\"Node\"],\n  Type: row[\"Type\"],\n  Severity: row[\"Severity\"],\n  Message: row[\"Message\"],\n  \"Suggested Fix\": row[\"Suggested Fix\"],\n  \"Execution ID\": row[\"Execution ID\"],\n  \"Execution Link\": row[\"Execution Link\"],\n  Status: row[\"Status\"]\n}));\n\n// Final output\nreturn [{\n  json: {\n    has_News: total_24h > 0,\n    total_24h,\n    critical_24h,\n    open_Count,\n    type_List,\n    open_list\n  }\n}];\n\n\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        432,
+        480
+      ],
+      "id": "9da001b8-4c58-4e05-8877-0f59327b1b96",
+      "name": "Code in JavaScript",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "2a543127-72e7-40ac-99ce-da4540494eb4",
+              "leftValue": "={{ $json.has_News }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        624,
+        480
+      ],
+      "id": "c34501a0-cb8e-4660-8130-85e6186f3d79",
+      "name": "If1"
+    },
+    {
+      "parameters": {
+        "sendTo": "YOUR_SENDTO",
+        "subject": "={{ '🚨 Daily Workflow Error Report - ' + $json.total_24h + ' Errors Detected' }}",
+        "message": "= <div style=\"font-family:Arial,sans-serif;max-width:650px;margin:auto;color:#333;\">   <div style=\"background:#b91c1c;color:white;padding:22px;border-radius:8px 8px 0 0;\">     <h2 style=\"margin:0;\">🚨 Workflow Error Report</h2>     <p style=\"margin:8px 0 0;\">New workflow errors have been detected in the last 24 hours.</p>   </div>   <div style=\"padding:22px;border:1px solid #ddd;\">     <h3>Executive Summary</h3>     <table style=\"width:100%;border-collapse:collapse;text-align:center;\">       <tr>         <td style=\"padding:15px;background:#f3f4f6;\">           <h2>{{ $json.total_24h }}</h2>           Total Errors         </td>         <td style=\"padding:15px;background:#fff1f2;\">           <h2 style=\"color:#b91c1c;\">{{ $json.critical_24h }}</h2>           Critical Errors         </td>         <td style=\"padding:15px;background:#fff7ed;\">           <h2 style=\"color:#c2410c;\">{{ $json.open_Count }}</h2>           Open Errors         </td>       </tr>     </table>      <h3>Error Breakdown</h3>     <table style=\"width:100%;border-collapse:collapse;\">       <tr style=\"background:#eee;\">         <th style=\"padding:10px;text-align:left;\">Error Type</th>         <th style=\"padding:10px;text-align:center;\">Count</th>       </tr>       {{ $json.type_List.map(item => `<tr><td style=\"padding:9px;border-bottom:1px solid #ddd;\">${item.type}</td><td style=\"padding:9px;text-align:center;border-bottom:1px solid #ddd;\">${item.count}</td></tr>`).join('') }}     </table>      <h3>Unresolved Errors</h3>     {{ $json.open_Count > 0 ? $json.open_list.map(error => `       <div style=\"border:1px solid #ddd;padding:14px;margin-bottom:12px;border-radius:6px;\">         <strong>${error.Workflow}</strong> — ${error.Node}         <p><b>Type:</b> ${error.Type}</p>         <p><b>Severity:</b> ${error.Severity}</p>         <p><b>Time:</b> ${error.Time}</p>         <p><b>Message:</b> ${error.Message}</p>         <p><b>Suggested Fix:</b> ${error[\"Suggested Fix\"]}</p>         <p><b>Status:</b> ${error.Status}</p>         <a href=\"${error[\"Execution Link\"]}\">Open Execution</a>       </div>     `).join('') : '<p>No unresolved errors.</p>' }}      <hr style=\"border:0;border-top:1px solid #ddd;\">     <p><b>Action Required:</b> Please review the errors and resolve any outstanding issues.</p>     <p style=\"color:#777;font-size:12px;\">This is an automated notification from the AI CV Screening System.</p>   </div> </div>",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        464
+      ],
+      "id": "3d5a2ebe-7662-49ed-b1b0-755c4e9033f9",
+      "name": "Send a message"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 2
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -48,
+        736
+      ],
+      "id": "b13e9f08-db79-4c33-99ce-5940471b7c29",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "Status",
+              "lookupValue": "new"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        208,
+        736
+      ],
+      "id": "f4b6c5f2-31e7-40a8-a40d-df38cc4f711e",
+      "name": "Get Waiting Applications",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst rows = $input.all().map(item => item.json);\n\nconst now = Date.now();\nconst thresholdHours = 3;\n\nconst stuckApplications = rows.filter(row => {\n  const appliedAt = Date.parse(row[\"Applied At\"]);\n\n  const status = String(row[\"Status\"] || \"\")\n    .trim()\n    .toLowerCase();\n\n  if (!Number.isFinite(appliedAt)) return false;\n\n  const hoursPassed = (now - appliedAt) / 3600000;\n\n  return status === \"new\" && hoursPassed > thresholdHours;\n});\n\nconst stuckCount = stuckApplications.length;\n\nconst oldestHours = stuckCount > 0\n  ? Math.round(Math.max(\n      ...stuckApplications.map(row =>\n        (now - Date.parse(row[\"Applied At\"])) / 3600000\n      )\n    ) * 100) / 100\n  : 0;\n\nreturn [{\n  json: {\n    is: stuckCount > 0,\n    stuckCount,\n    oldestHours,\n    time: new Date(now).toISOString(),\n\n    list: stuckApplications.map(row =>\n      `Name: ${row[\"Name\"]} | Position: ${row[\"Position\"]} | Applied At: ${row[\"Applied At\"]}`\n    ).join(\"\\n\")\n  }\n}];\n;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        432,
+        736
+      ],
+      "id": "c373fc73-ede3-4f1c-b184-0e194dac8861",
+      "name": "Find stuck Application"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "bf617668-8ad2-4647-8cf6-0c049b9df1dd",
+              "leftValue": "={{ $json.is }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        624,
+        736
+      ],
+      "id": "441cb919-4395-4ab9-b11c-815123764fb3",
+      "name": "If2"
+    },
+    {
+      "parameters": {
+        "sendTo": "YOUR_SENDTO",
+        "subject": "={{ '⚠️ HR Alert: ' + $('').first().json.stuckCount + ' Applications Awaiting Review' }}",
+        "message": "=\n{{\n(() => {\n  const data = $input.first().json;\n\n  const escapeHtml = (value) => String(value ?? '')\n    .replace(/&/g, '&amp;')\n    .replace(/</g, '&lt;')\n    .replace(/>/g, '&gt;')\n    .replace(/\"/g, '&quot;')\n    .replace(/'/g, '&#39;');\n\n  return `\n<!DOCTYPE html>\n<html>\n<head>\n  <meta charset=\"UTF-8\">\n</head>\n<body style=\"margin:0;padding:20px;background:#f4f5f7;font-family:Arial,sans-serif;color:#333;\">\n\n  <div style=\"max-width:650px;margin:auto;background:#ffffff;border-radius:10px;overflow:hidden;\">\n\n    <div style=\"background:#d97706;padding:25px;color:#ffffff;\">\n      <h2 style=\"margin:0;\">⚠️ HR Application Alert</h2>\n      <p style=\"margin:10px 0 0;\">Pending applications require your attention.</p>\n    </div>\n\n    <div style=\"padding:25px;\">\n\n      <h3>Application Summary</h3>\n\n      <div style=\"background:#fff7ed;padding:20px;border-radius:8px;text-align:center;\">\n        <div style=\"font-size:42px;font-weight:bold;color:#c2410c;\">\n          ${escapeHtml(data.stuckCount)}\n        </div>\n        <div>Applications waiting more than 3 hours</div>\n      </div>\n\n      <table style=\"width:100%;margin-top:20px;border-collapse:collapse;\">\n        <tr>\n          <td style=\"padding:12px;border-bottom:1px solid #eee;\">\n            <strong>Oldest application</strong>\n          </td>\n          <td style=\"padding:12px;border-bottom:1px solid #eee;text-align:right;\">\n            ${escapeHtml(data.oldestHours)} hours\n          </td>\n        </tr>\n        <tr>\n          <td style=\"padding:12px;border-bottom:1px solid #eee;\">\n            <strong>Report generated</strong>\n          </td>\n          <td style=\"padding:12px;border-bottom:1px solid #eee;text-align:right;\">\n            ${escapeHtml(data.time)}\n          </td>\n        </tr>\n      </table>\n\n      <h3 style=\"margin-top:30px;\">Pending Applications</h3>\n\n      <div style=\"background:#f8fafc;padding:18px;border:1px solid #e5e7eb;border-radius:8px;white-space:pre-wrap;line-height:1.8;word-break:break-word;\">\n        ${escapeHtml(data.list || 'No pending applications')}\n      </div>\n\n      <div style=\"margin-top:25px;background:#fff7ed;padding:18px;border-left:4px solid #d97706;border-radius:4px;\">\n        <strong style=\"color:#92400e;\">Action Required</strong>\n        <p style=\"margin-bottom:0;\">\n          Please review these applications and update their status in the recruitment system.\n        </p>\n      </div>\n\n    </div>\n\n    <div style=\"background:#f3f4f6;padding:20px;text-align:center;color:#777;font-size:12px;\">\n      AI CV Screening System<br>\n      Automated HR Notification\n    </div>\n\n  </div>\n\n</body>\n</html>\n`;\n})()\n}}\n\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        848,
+        720
+      ],
+      "id": "bb19a2dc-8c5b-4363-9c9c-7ec29b812c49",
+      "name": "Send a message1"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Applied At",
+              "displayName": "Applied At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Name",
+              "displayName": "Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Position",
+              "displayName": "Position",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Motivation",
+              "displayName": "Motivation",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "CV File ID",
+              "displayName": "CV File ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "CV Link",
+              "displayName": "CV Link",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Score",
+              "displayName": "Score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Recommendation",
+              "displayName": "Recommendation",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Years Experience",
+              "displayName": "Years Experience",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Top Skills",
+              "displayName": "Top Skills",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Matched",
+              "displayName": "Matched",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Missing",
+              "displayName": "Missing",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Read Method",
+              "displayName": "Read Method",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Problems",
+              "displayName": "Problems",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Evaluated At",
+              "displayName": "Evaluated At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1056,
+        720
+      ],
+      "id": "c7ecf297-5f2e-4e83-9f90-3dd4a6fe4f85",
+      "name": "Append row in sheet1"
+    }
+  ],
+  "connections": {
+    "On Workflow Error": {
+      "main": [
+        [
+          {
+            "node": "Classify Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Alert Admin",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet": {
+      "main": [
+        [
+          {
+            "node": "Check Throttle",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classify Error": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append row in sheet": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Throttle": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every Morning 8 AM": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet1": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get Waiting Applications",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Waiting Applications": {
+      "main": [
+        [
+          {
+            "node": "Find stuck Application",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find stuck Application": {
+      "main": [
+        [
+          {
+            "node": "If2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If2": {
+      "main": [
+        [
+          {
+            "node": "Send a message1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message1": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "timezone": "Africa/Cairo",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "nodeGroups": []
+}
